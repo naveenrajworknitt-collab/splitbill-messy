@@ -2,29 +2,27 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.db import get_group, insert_group
-from app.exceptions import swallow
+from app.exceptions import GroupNotFound, InvalidInput, swallow
 from app.models import group_payload
 
 router = APIRouter()
 
 
 def _require_name(payload):
-    if not isinstance(payload, dict):
-        raise ValueError("body")
     name = payload.get("name")
     if not isinstance(name, str) or not name.strip():
-        raise ValueError("name")
+        raise InvalidInput("name")
     people = payload.get("participants")
-    if not isinstance(people, list) or len(people) == 0:
-        raise ValueError("participants")
-    cleaned = []
+    if not isinstance(people, list) or not people:
+        raise InvalidInput("participants")
+    seen = set()
     for person in people:
         if not isinstance(person, str) or not person.strip():
-            raise ValueError("participant")
-        if person.strip() in cleaned:
-            raise ValueError("duplicate")
-        cleaned.append(person.strip())
-    return name.strip(), cleaned
+            raise InvalidInput("participant")
+        if person in seen:
+            raise InvalidInput("duplicate")
+        seen.add(person)
+    return name, people
 
 
 @router.post("/groups")
@@ -40,5 +38,5 @@ def post_group(payload: dict):
 def read_group(group_id: int):
     group = get_group(group_id)
     if group is None:
-        raise LookupError("missing")
+        raise GroupNotFound("missing")
     return JSONResponse(content=group)
